@@ -373,6 +373,42 @@ pub unsafe fn set_mwindow_size(size: libc::size_t) -> Result<(), Error> {
     Ok(())
 }
 
+/// Get whether memory-mapped files are enabled.
+///
+/// # Safety
+/// This function is reading a C global without synchronization, so it is not
+/// thread safe, and should only be called before any thread is spawned.
+pub unsafe fn get_mmap_enabled() -> Result<bool, Error> {
+    crate::init();
+
+    let mut enabled = 0;
+
+    try_call!(raw::git_libgit2_opts(
+        raw::GIT_OPT_GET_MMAP_ENABLED as libc::c_int,
+        &mut enabled
+    ));
+
+    Ok(enabled != 0)
+}
+
+/// Enable or disable the use of memory-mapped files. When disabled, libgit2
+/// reads file contents into memory instead. This defaults to enabled unless
+/// libgit2 was built with `NO_MMAP`, in which case mmap is always disabled.
+///
+/// # Safety
+/// This function is modifying a C global without synchronization, so it is not
+/// thread safe, and should only be called before any thread is spawned.
+pub unsafe fn set_mmap_enabled(enabled: bool) -> Result<(), Error> {
+    crate::init();
+
+    try_call!(raw::git_libgit2_opts(
+        raw::GIT_OPT_SET_MMAP_ENABLED as libc::c_int,
+        enabled as libc::c_int
+    ));
+
+    Ok(())
+}
+
 /// Get the maximum memory that will be mapped in total by the library
 ///
 /// # Safety
@@ -539,6 +575,23 @@ mod test {
         unsafe {
             assert!(set_mwindow_size(1024).is_ok());
             assert!(get_mwindow_size().unwrap() == 1024);
+        }
+    }
+
+    #[test]
+    fn mmap_enabled() {
+        unsafe {
+            let original = get_mmap_enabled().unwrap();
+
+            if original {
+                assert!(set_mmap_enabled(false).is_ok());
+                assert!(!get_mmap_enabled().unwrap());
+                assert!(set_mmap_enabled(true).is_ok());
+                assert!(get_mmap_enabled().unwrap());
+            } else {
+                assert!(set_mmap_enabled(true).is_err());
+                assert!(set_mmap_enabled(false).is_ok());
+            }
         }
     }
 

@@ -233,6 +233,7 @@ extern "C" fn merge_driver_shutdown_cb(driver: *mut raw::git_merge_driver) {
     }
 }
 
+#[allow(deprecated)]
 extern "C" fn merge_driver_apply_cb(
     driver: *mut raw::git_merge_driver,
     path_out: *mut *const c_char,
